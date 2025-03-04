@@ -7,6 +7,7 @@ export class RateLimiter extends DurableObject {
 
   async take(cfg: BucketConfig, cost = 1) {
     const res = take(this.state, cfg, Date.now(), cost);
+    console.log("take", JSON.stringify(this.state), JSON.stringify(res));
     this.state = res.state;
     return { allowed: res.allowed, remaining: res.remaining, retryAfterMs: res.retryAfterMs };
   }

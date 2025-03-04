@@ -22,7 +22,7 @@ export function take(
   cost = 1,
 ): TakeResult {
   const prev = state ?? { tokens: cfg.capacity, updatedAt: now };
-  const elapsed = now - prev.updatedAt;
+  const elapsed = (now - prev.updatedAt) / 1000;
   const tokens = Math.min(cfg.capacity, prev.tokens + elapsed * cfg.refillPerSec);
 
   if (tokens >= cost) {
