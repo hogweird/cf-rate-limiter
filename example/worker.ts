@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
-import { KeyStore, RateLimiter, rateLimit } from "../src";
+import { KeyStore, RateLimiter, apiKey, rateLimit, type KeyRecord } from "../src";
 
 export { KeyStore, RateLimiter };
 
@@ -38,15 +38,19 @@ app.delete("/admin/keys/:id", async (c) => {
   return ok ? c.body(null, 204) : c.json({ error: "not found" }, 404);
 });
 
-app.use(
-  "/api/*",
+const api = new Hono<{ Bindings: Env; Variables: { apiKey: KeyRecord } }>();
+
+api.use(apiKey({ store: (c) => keyStore(c.env) }));
+api.use(
   rateLimit({
     namespace: (c) => c.env.LIMITER,
-    key: (c) => c.req.header("cf-connecting-ip") ?? "anon",
+    key: (c) => c.get("apiKey").id,
     limit: { capacity: 5, refillPerSec: 0.5 },
   }),
 );
 
-app.get("/api/hello", (c) => c.json({ hello: "world" }));
+api.get("/hello", (c) => c.json({ hello: c.get("apiKey").name }));
+
+app.route("/api", api);
 
 export default app;

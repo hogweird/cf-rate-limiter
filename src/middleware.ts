@@ -1,6 +1,8 @@
 import type { Context, MiddlewareHandler } from "hono";
+import { createMiddleware } from "hono/factory";
 import type { BucketConfig } from "./bucket";
 import type { RateLimiter } from "./do";
+import { hashKey, type KeyRecord, type KeyStore } from "./keys";
 
 export interface RateLimitOptions {
   namespace: (c: Context) => DurableObjectNamespace<RateLimiter>;
@@ -24,4 +26,28 @@ export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
     }
     await next();
   };
+}
+
+export interface ApiKeyOptions {
+  store: (c: Context) => DurableObjectStub<KeyStore>;
+  header?: string;
+}
+
+// per-isolate cache so every request doesn't go through the one KeyStore object.
+// off for now: a revoked key keeps working until the isolate goes away
+// const cache = new Map<string, { record: KeyRecord; at: number }>();
+// const CACHE_TTL = 30_000;
+
+export function apiKey(opts: ApiKeyOptions) {
+  const header = opts.header ?? "x-api-key";
+  return createMiddleware<{ Variables: { apiKey: KeyRecord } }>(async (c, next) => {
+    const raw = c.req.header(header);
+    if (!raw) return c.json({ error: "missing api key" }, 401);
+
+    const record = await opts.store(c).lookup(await hashKey(raw));
+    if (!record) return c.json({ error: "invalid api key" }, 401);
+
+    c.set("apiKey", record);
+    await next();
+  });
 }
