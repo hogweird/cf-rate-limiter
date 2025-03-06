@@ -20,7 +20,7 @@ describe("token bucket", () => {
 
   it("refills, but not past capacity", () => {
     const s = take(undefined, cfg, 0, 3).state;
-    expect(take(s, cfg, 1500).remaining).toBe(1);
+    expect(take(s, cfg, 1500).remaining).toBe(0); // 1.5 - 1, floored
     expect(take(s, cfg, 60_000).remaining).toBe(2);
   });
 });
