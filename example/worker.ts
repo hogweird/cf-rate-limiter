@@ -16,12 +16,6 @@ const keyStore = (env: Env) => env.KEYS.get(env.KEYS.idFromName("global"));
 
 app.get("/", (c) => c.text("ok"));
 
-app.get("/check/:key", async (c) => {
-  const id = c.env.LIMITER.idFromName(c.req.param("key"));
-  const res = await c.env.LIMITER.get(id).take({ capacity: 5, refillPerSec: 1 });
-  return c.json(res, res.allowed ? 200 : 429);
-});
-
 // admin
 app.use("/admin/*", (c, next) => bearerAuth({ token: c.env.ADMIN_TOKEN })(c, next));
 
