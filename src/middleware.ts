@@ -5,32 +5,32 @@ import type { RateLimiter } from "./do";
 import { hashKey, type KeyRecord, type KeyStore } from "./keys";
 
 export interface RateLimitOptions {
-  namespace: (c: Context) => DurableObjectNamespace<RateLimiter>;
-  key: (c: Context) => string;
-  limit: BucketConfig;
-  cost?: number;
+	namespace: (c: Context) => DurableObjectNamespace<RateLimiter>;
+	key: (c: Context) => string;
+	limit: BucketConfig;
+	cost?: number;
 }
 
 export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
-  return async (c, next) => {
-    const ns = opts.namespace(c);
-    const stub = ns.get(ns.idFromName(opts.key(c)));
-    const res = await stub.take(opts.limit, opts.cost ?? 1);
+	return async (c, next) => {
+		const ns = opts.namespace(c);
+		const stub = ns.get(ns.idFromName(opts.key(c)));
+		const res = await stub.take(opts.limit, opts.cost ?? 1);
 
-    c.header("RateLimit-Limit", String(opts.limit.capacity));
-    c.header("RateLimit-Remaining", String(res.remaining));
+		c.header("RateLimit-Limit", String(opts.limit.capacity));
+		c.header("RateLimit-Remaining", String(res.remaining));
 
-    if (!res.allowed) {
-      c.header("Retry-After", String(res.retryAfterMs / 1000));
-      return c.json({ error: "rate limited" }, 429);
-    }
-    await next();
-  };
+		if (!res.allowed) {
+			c.header("Retry-After", String(res.retryAfterMs / 1000));
+			return c.json({ error: "rate limited" }, 429);
+		}
+		await next();
+	};
 }
 
 export interface ApiKeyOptions {
-  store: (c: Context) => DurableObjectStub<KeyStore>;
-  header?: string;
+	store: (c: Context) => DurableObjectStub<KeyStore>;
+	header?: string;
 }
 
 // per-isolate cache so every request doesn't go through the one KeyStore object.
@@ -39,15 +39,15 @@ export interface ApiKeyOptions {
 // const CACHE_TTL = 30_000;
 
 export function apiKey(opts: ApiKeyOptions) {
-  const header = opts.header ?? "x-api-key";
-  return createMiddleware<{ Variables: { apiKey: KeyRecord } }>(async (c, next) => {
-    const raw = c.req.header(header);
-    if (!raw) return c.json({ error: "missing api key" }, 401);
+	const header = opts.header ?? "x-api-key";
+	return createMiddleware<{ Variables: { apiKey: KeyRecord } }>(async (c, next) => {
+		const raw = c.req.header(header);
+		if (!raw) return c.json({ error: "missing api key" }, 401);
 
-    const record = await opts.store(c).lookup(await hashKey(raw));
-    if (!record) return c.json({ error: "invalid api key" }, 401);
+		const record = await opts.store(c).lookup(await hashKey(raw));
+		if (!record) return c.json({ error: "invalid api key" }, 401);
 
-    c.set("apiKey", record);
-    await next();
-  });
+		c.set("apiKey", record);
+		await next();
+	});
 }
