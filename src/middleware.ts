@@ -7,17 +7,18 @@ import { hashKey, type KeyRecord, type KeyStore } from "./keys";
 export interface RateLimitOptions {
 	namespace: (c: Context) => DurableObjectNamespace<RateLimiter>;
 	key: (c: Context) => string;
-	limit: BucketConfig;
+	limit: BucketConfig | ((c: Context) => BucketConfig);
 	cost?: number;
 }
 
 export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
 	return async (c, next) => {
 		const ns = opts.namespace(c);
+		const limit = typeof opts.limit === "function" ? opts.limit(c) : opts.limit;
 		const stub = ns.get(ns.idFromName(opts.key(c)));
-		const res = await stub.take(opts.limit, opts.cost ?? 1);
+		const res = await stub.take(limit, opts.cost ?? 1);
 
-		c.header("RateLimit-Limit", String(opts.limit.capacity));
+		c.header("RateLimit-Limit", String(limit.capacity));
 		c.header("RateLimit-Remaining", String(res.remaining));
 
 		if (!res.allowed) {

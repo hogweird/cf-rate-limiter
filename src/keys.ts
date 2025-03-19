@@ -1,4 +1,5 @@
 import { DurableObject } from "cloudflare:workers";
+import type { BucketConfig } from "./bucket";
 
 export interface KeyRecord {
 	id: string;
@@ -6,6 +7,21 @@ export interface KeyRecord {
 	// first few chars of the key so you can tell them apart in a list
 	prefix: string;
 	createdAt: number;
+	// unset = whatever default the middleware was given
+	quota?: BucketConfig;
+}
+
+export function isQuota(q: unknown): q is BucketConfig {
+	if (typeof q !== "object" || q === null) return false;
+	const { capacity, refillPerSec } = q as Record<string, unknown>;
+	return (
+		typeof capacity === "number" &&
+		typeof refillPerSec === "number" &&
+		capacity > 0 &&
+		refillPerSec > 0 &&
+		Number.isFinite(capacity) &&
+		Number.isFinite(refillPerSec)
+	);
 }
 
 const KEY_PREFIX = "rlk_";
@@ -28,7 +44,7 @@ export async function hashKey(key: string): Promise<string> {
 
 // one global instance for now. the plaintext key is only ever returned from issue()
 export class KeyStore extends DurableObject {
-	async issue(name: string): Promise<{ key: string; record: KeyRecord }> {
+	async issue(name: string, quota?: BucketConfig): Promise<{ key: string; record: KeyRecord }> {
 		const key = generateKey();
 		const hash = await hashKey(key);
 		const record: KeyRecord = {
@@ -36,6 +52,7 @@ export class KeyStore extends DurableObject {
 			name,
 			prefix: key.slice(0, KEY_PREFIX.length + 6),
 			createdAt: Date.now(),
+			quota,
 		};
 		await this.ctx.storage.put({ [`hash:${hash}`]: record, [`id:${record.id}`]: hash });
 		return { key, record };
@@ -43,6 +60,16 @@ export class KeyStore extends DurableObject {
 
 	async lookup(hash: string): Promise<KeyRecord | null> {
 		return (await this.ctx.storage.get<KeyRecord>(`hash:${hash}`)) ?? null;
+	}
+
+	async setQuota(id: string, quota: BucketConfig | undefined): Promise<KeyRecord | null> {
+		const hash = await this.ctx.storage.get<string>(`id:${id}`);
+		if (!hash) return null;
+		const record = await this.ctx.storage.get<KeyRecord>(`hash:${hash}`);
+		if (!record) return null;
+		const next = { ...record, quota };
+		await this.ctx.storage.put(`hash:${hash}`, next);
+		return next;
 	}
 
 	async revoke(id: string): Promise<boolean> {

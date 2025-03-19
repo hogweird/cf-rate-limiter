@@ -1,6 +1,6 @@
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
-import { KeyStore, RateLimiter, apiKey, rateLimit, type KeyRecord } from "../src";
+import { KeyStore, RateLimiter, apiKey, isQuota, rateLimit, type KeyRecord } from "../src";
 
 export { KeyStore, RateLimiter };
 
@@ -14,15 +14,31 @@ const app = new Hono<{ Bindings: Env }>();
 
 const keyStore = (env: Env) => env.KEYS.get(env.KEYS.idFromName("global"));
 
+const DEFAULT_QUOTA = { capacity: 5, refillPerSec: 0.5 };
+
 app.get("/", (c) => c.text("ok"));
 
 // admin
 app.use("/admin/*", (c, next) => bearerAuth({ token: c.env.ADMIN_TOKEN })(c, next));
 
+type KeyBody = { name?: string; quota?: unknown };
+
 app.post("/admin/keys", async (c) => {
-	const body = await c.req.json<{ name?: string }>().catch(() => ({}) as { name?: string });
-	const issued = await keyStore(c.env).issue(body.name ?? "unnamed");
+	const body = await c.req.json<KeyBody>().catch((): KeyBody => ({}));
+	if (body.quota !== undefined && !isQuota(body.quota)) {
+		return c.json({ error: "quota wants {capacity, refillPerSec}, both > 0" }, 400);
+	}
+	const issued = await keyStore(c.env).issue(body.name ?? "unnamed", body.quota);
 	return c.json(issued, 201);
+});
+
+app.patch("/admin/keys/:id", async (c) => {
+	const body = await c.req.json<KeyBody>().catch((): KeyBody => ({}));
+	if (body.quota !== null && !isQuota(body.quota)) {
+		return c.json({ error: "quota wants {capacity, refillPerSec} or null" }, 400);
+	}
+	const rec = await keyStore(c.env).setQuota(c.req.param("id"), body.quota ?? undefined);
+	return rec ? c.json(rec) : c.json({ error: "not found" }, 404);
 });
 
 app.get("/admin/keys", async (c) => c.json(await keyStore(c.env).list()));
@@ -39,7 +55,7 @@ api.use(
 	rateLimit({
 		namespace: (c) => c.env.LIMITER,
 		key: (c) => c.get("apiKey").id,
-		limit: { capacity: 5, refillPerSec: 0.5 },
+		limit: (c) => c.get("apiKey").quota ?? DEFAULT_QUOTA,
 	}),
 );
 

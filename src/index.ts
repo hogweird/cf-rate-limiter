@@ -5,5 +5,5 @@ export type { WindowConfig, WindowState } from "./window";
 export { RateLimiter } from "./do";
 export { apiKey, rateLimit } from "./middleware";
 export type { ApiKeyOptions, RateLimitOptions } from "./middleware";
-export { KeyStore, generateKey, hashKey } from "./keys";
+export { KeyStore, generateKey, hashKey, isQuota } from "./keys";
 export type { KeyRecord } from "./keys";
