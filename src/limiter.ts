@@ -2,7 +2,7 @@ import { DurableObject } from "cloudflare:workers";
 import { take, type BucketConfig, type BucketState } from "./bucket";
 import { hit, type WindowConfig, type WindowState } from "./window";
 
-export class RateLimiter extends DurableObject {
+export class Limiter extends DurableObject {
 	async take(cfg: BucketConfig, cost = 1) {
 		// get+put without awaiting anything else in between, input gates keep this atomic
 		const state = await this.ctx.storage.get<BucketState>("bucket");

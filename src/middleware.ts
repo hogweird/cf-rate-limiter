@@ -1,11 +1,11 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { createMiddleware } from "hono/factory";
 import type { BucketConfig } from "./bucket";
-import type { RateLimiter } from "./do";
+import type { Limiter } from "./limiter";
 import { hashKey, type KeyRecord, type KeyStore } from "./keys";
 
 export interface RateLimitOptions {
-	namespace: (c: Context) => DurableObjectNamespace<RateLimiter>;
+	namespace: (c: Context) => DurableObjectNamespace<Limiter>;
 	key: (c: Context) => string;
 	limit: BucketConfig | ((c: Context) => BucketConfig);
 	cost?: number;

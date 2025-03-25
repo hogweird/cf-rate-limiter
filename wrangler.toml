@@ -4,7 +4,7 @@ compatibility_date = "2025-03-01"
 
 [[durable_objects.bindings]]
 name = "LIMITER"
-class_name = "RateLimiter"
+class_name = "Limiter"
 
 [[migrations]]
 tag = "v1"
@@ -17,3 +17,7 @@ class_name = "KeyStore"
 [[migrations]]
 tag = "v2"
 new_classes = ["KeyStore"]
+
+[[migrations]]
+tag = "v3"
+renamed_classes = [{ from = "RateLimiter", to = "Limiter" }]

@@ -1,11 +1,11 @@
 import { Hono } from "hono";
 import { bearerAuth } from "hono/bearer-auth";
-import { KeyStore, RateLimiter, apiKey, isQuota, rateLimit, type KeyRecord } from "../src";
+import { KeyStore, Limiter, apiKey, isQuota, rateLimit, type KeyRecord } from "../src";
 
-export { KeyStore, RateLimiter };
+export { KeyStore, Limiter };
 
 type Env = {
-	LIMITER: DurableObjectNamespace<RateLimiter>;
+	LIMITER: DurableObjectNamespace<Limiter>;
 	KEYS: DurableObjectNamespace<KeyStore>;
 	ADMIN_TOKEN: string;
 };
