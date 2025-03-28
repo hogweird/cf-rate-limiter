@@ -22,7 +22,8 @@ export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
 		c.header("RateLimit-Remaining", String(res.remaining));
 
 		if (!res.allowed) {
-			c.header("Retry-After", String(res.retryAfterMs / 1000));
+			// Retry-After is delta-seconds, an integer. "1.964" gets ignored by most clients
+			c.header("Retry-After", String(Math.ceil(res.retryAfterMs / 1000)));
 			return c.json({ error: "rate limited" }, 429);
 		}
 		await next();
