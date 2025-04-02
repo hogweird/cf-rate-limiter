@@ -9,6 +9,8 @@ export interface RateLimitOptions {
 	key: (c: Context) => string;
 	limit: BucketConfig | ((c: Context) => BucketConfig);
 	cost?: number;
+	// "window": capacity requests per (capacity / refillPerSec) seconds, same long-run rate as the bucket
+	algorithm?: "bucket" | "window";
 }
 
 export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
@@ -16,7 +18,11 @@ export function rateLimit(opts: RateLimitOptions): MiddlewareHandler {
 		const ns = opts.namespace(c);
 		const limit = typeof opts.limit === "function" ? opts.limit(c) : opts.limit;
 		const stub = ns.get(ns.idFromName(opts.key(c)));
-		const res = await stub.take(limit, opts.cost ?? 1);
+		const cost = opts.cost ?? 1;
+		const res =
+			(opts.algorithm ?? "window") === "window"
+				? await stub.hit({ limit: limit.capacity, windowMs: (limit.capacity / limit.refillPerSec) * 1000 }, cost)
+				: await stub.take(limit, cost);
 
 		c.header("RateLimit-Limit", String(limit.capacity));
 		c.header("RateLimit-Remaining", String(res.remaining));
