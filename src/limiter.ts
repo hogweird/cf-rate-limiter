@@ -11,6 +11,7 @@ export class Limiter extends DurableObject {
 		return { allowed: res.allowed, remaining: res.remaining, retryAfterMs: res.retryAfterMs };
 	}
 
+	// TODO not used by the middleware yet
 	async hit(cfg: WindowConfig, cost = 1) {
 		const state = await this.ctx.storage.get<WindowState>("window");
 		const res = hit(state, cfg, Date.now(), cost);
