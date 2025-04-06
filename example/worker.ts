@@ -43,6 +43,8 @@ app.patch("/admin/keys/:id", async (c) => {
 
 app.get("/admin/keys", async (c) => c.json(await keyStore(c.env).list()));
 
+app.post("/admin/keys/:id/rotate", (c) => c.json({ error: "not implemented" }, 501));
+
 app.delete("/admin/keys/:id", async (c) => {
 	const ok = await keyStore(c.env).revoke(c.req.param("id"));
 	return ok ? c.body(null, 204) : c.json({ error: "not found" }, 404);

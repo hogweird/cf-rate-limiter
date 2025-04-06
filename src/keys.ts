@@ -72,6 +72,9 @@ export class KeyStore extends DurableObject {
 		return next;
 	}
 
+	// TODO rotate(id): new key + hash for the same id/quota, old hash stays valid for a grace
+	// period. needs an expiry on the old hash: alarm, or check it lazily in lookup()
+
 	async revoke(id: string): Promise<boolean> {
 		const hash = await this.ctx.storage.get<string>(`id:${id}`);
 		if (!hash) return false;
