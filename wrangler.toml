@@ -1,6 +1,6 @@
 name = "cf-rate-limiter"
 main = "example/worker.ts"
-compatibility_date = "2025-03-01"
+compatibility_date = "2025-02-24"
 
 [[durable_objects.bindings]]
 name = "LIMITER"
